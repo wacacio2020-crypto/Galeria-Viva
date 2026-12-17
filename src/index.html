@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visualizador Pro</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="gLogo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8b5cf6"/><stop offset=".55" stop-color="#ec4899"/><stop offset="1" stop-color="#fbbf24"/>
+    </linearGradient>
+  </defs>
+  <symbol id="logo" viewBox="0 0 100 100">
+    <rect width="100" height="100" rx="24" fill="url(#gLogo)"/>
+    <circle cx="70" cy="30" r="8.5" fill="#fff" fill-opacity=".92"/>
+    <polygon points="14,80 42,40 64,80" fill="#fff" fill-opacity=".85"/>
+    <polygon points="46,80 68,52 88,80" fill="#fff" fill-opacity=".58"/>
+  </symbol>
+</svg>
+
+<header id="barra">
+  <div class="esq" data-tauri-drag-region>
+    <svg class="logo" data-tauri-drag-region><use href="#logo"/></svg>
+    <span class="titulo" data-tauri-drag-region>Visualizador Pro</span>
+    <nav class="menus">
+      <button id="b-abrir"   class="menu rosa">Abrir imagem</button>
+      <button id="b-pasta"   class="menu ambar">Abrir pasta</button>
+      <button id="b-ajustar" class="menu ciano">Ajustar à janela</button>
+      <button id="b-real"    class="menu verde">Tamanho real</button>
+    </nav>
+  </div>
+  <div class="centro" data-tauri-drag-region><span id="nome" data-tauri-drag-region></span></div>
+  <div class="dir">
+    <button id="w-min" class="jan ambar" title="Minimizar">
+      <svg viewBox="0 0 24 24"><path d="M6 15h12"/></svg>
+    </button>
+    <button id="w-rest" class="jan ciano" title="Restaurar (tamanho normal)">
+      <svg viewBox="0 0 24 24"><rect x="5" y="9" width="10" height="10" rx="2"/><path d="M9 9V6.5A1.5 1.5 0 0 1 10.5 5H17.5A1.5 1.5 0 0 1 19 6.5V13.5A1.5 1.5 0 0 1 17.5 15H15"/></svg>
+    </button>
+    <button id="w-full" class="jan rosa" title="Tela cheia (F11)">
+      <svg viewBox="0 0 24 24"><path d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4"/></svg>
+    </button>
+    <button id="w-max" class="jan verde" title="Maximizar">
+      <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>
+    </button>
+    <button id="w-fechar" class="jan vermelho" title="Fechar">
+      <svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="viewer">
+  <img id="img" alt="" draggable="false">
+  <div id="vazio">
+    <svg class="logo-grande"><use href="#logo"/></svg>
+    <h1>Nenhuma imagem aberta</h1>
+    <p>Arraste uma imagem ou pasta para cá, ou clique para abrir</p>
+    <small>Ctrl + O</small>
+  </div>
+  <button id="seta-ant" class="seta esquerda" title="Anterior"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></button>
+  <button id="seta-prox" class="seta direita" title="Próxima"><svg viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></svg></button>
+  <div id="toast"></div>
+  <div id="soltar">Solte para abrir</div>
+</main>
+
+<footer id="status">
+  <span id="info">Pronto</span>
+  <span id="zoomlbl"></span>
+</footer>
+
+<section id="painel">
+  <div id="thumbs"></div>
+</section>
+
+<script src="app.js"></script>
+</body>
+</html>

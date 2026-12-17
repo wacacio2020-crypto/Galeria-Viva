@@ -1,0 +1,38 @@
+VISUALIZADOR PRO - versão Tauri (Rust + interface web)
+
+INSTALAÇÃO RÁPIDA NO WINDOWS 11
+ Extraia o zip, dê dois cliques em INSTALAR.bat e siga a tela. Ele instala o que faltar,
+ compila e abre o instalador do programa. Se pedir para reabrir, rode INSTALAR.bat de novo.
+
+NO INSTALADOR (em português) a última tela tem as caixas:
+   [x] Criar atalho na área de trabalho      [x] Executar Visualizador Pro
+ Marque a primeira para ter o ícone no desktop (também fica no Menu Iniciar).
+
+COMO GERAR O .EXE NO WINDOWS (manual)
+ 1) Instale (uma vez só):
+      - Node.js LTS ........ https://nodejs.org
+      - Rust ............... https://rustup.rs  (escolha o instalador x64 e aceite instalar as "Build Tools do Visual Studio C++")
+      - WebView2 ........... já vem no Windows 10/11
+ 2) Abra o terminal (PowerShell) nesta pasta e rode:
+      npm install
+      npm run build
+    (a primeira compilação demora uns minutos)
+ 3) O programa fica em:
+      src-tauri\target\release\visualizador-pro.exe        (executável direto)
+      src-tauri\target\release\bundle\nsis\*.exe           (instalador)
+
+ Para testar sem gerar o instalador:  npm run dev
+
+ALTERNATIVA SEM INSTALAR NADA: suba esta pasta para um repositório no GitHub e rode
+ Actions > "Gerar .exe (Windows)" > Run workflow. O .exe sai nos "Artifacts".
+
+COMANDOS
+ Roda do mouse ........ próxima / anterior imagem   (Ctrl + roda = zoom)
+ Duplo clique ......... tela cheia imersiva (só a imagem)
+ Canto superior direito  passe o mouse: os menus voltam; saia da área: somem
+ Esc / duplo clique ... sai da tela cheia
+ Setas, Espaço, Backspace, Home, End ... navegar
+ + / - / 0 / 1 ........ zoom mais / menos / ajustar / tamanho real
+ F11 .................. tela cheia      Ctrl+O abrir imagem      Ctrl+Shift+O abrir pasta
+ Arrastar e soltar arquivo ou pasta na janela também abre.
+ Formatos: JPG, PNG, BMP, GIF, WEBP, ICO, SVG.
