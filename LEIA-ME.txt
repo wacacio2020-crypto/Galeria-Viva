@@ -4,9 +4,11 @@ INSTALAÇÃO RÁPIDA NO WINDOWS 11
  Extraia o zip, dê dois cliques em INSTALAR.bat e siga a tela. Ele instala o que faltar,
  compila e abre o instalador do programa. Se pedir para reabrir, rode INSTALAR.bat de novo.
 
-NO INSTALADOR (em português) a última tela tem as caixas:
-   [x] Criar atalho na área de trabalho      [x] Executar Visualizador Pro
- Marque a primeira para ter o ícone no desktop (também fica no Menu Iniciar).
+O INSTALADOR (VisualizadorPro-Instalador.exe) mostra, em português:
+   - escolha dos itens: atalho na área de trabalho, atalho no Menu Iniciar, 'Abrir com' para imagens
+   - escolha da pasta de instalação
+   - caixa final 'Abrir o Visualizador Pro agora'
+ Instala só para o seu usuário (sem pedir senha) e tem desinstalador.
 
 COMO GERAR O .EXE NO WINDOWS (manual)
  1) Instale (uma vez só):
@@ -19,7 +21,7 @@ COMO GERAR O .EXE NO WINDOWS (manual)
     (a primeira compilação demora uns minutos)
  3) O programa fica em:
       src-tauri\target\release\visualizador-pro.exe        (executável direto)
-      src-tauri\target\release\bundle\nsis\*.exe           (instalador)
+      instalador.nsi (rode o makensis para gerar o instalador)
 
  Para testar sem gerar o instalador:  npm run dev
 

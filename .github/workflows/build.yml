@@ -16,10 +16,15 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm install
-      - run: npx tauri build
+      - name: Compilar o programa
+        run: npx tauri build --no-bundle
+      - name: Instalar NSIS
+        run: choco install nsis -y --no-progress
+      - name: Gerar o instalador
+        run: '& "C:\Program Files (x86)\NSIS\makensis.exe" instalador.nsi'
       - uses: actions/upload-artifact@v4
         with:
           name: VisualizadorPro-Windows
           path: |
-            src-tauri/target/release/bundle/nsis/*.exe
+            VisualizadorPro-Instalador.exe
             src-tauri/target/release/visualizador-pro.exe
