@@ -58,7 +58,31 @@ Section "${NOME} (obrigatório)" SecApp
 SectionEnd
 
 Section "Atalho na área de trabalho" SecDesktop
-  CreateShortcut "$DESKTOP\${NOME}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0
+  SetShellVarContext current
+  SetOutPath "$INSTDIR"
+  ; tenta a área de trabalho do Windows e, se falhar, as pastas comuns (inclusive OneDrive)
+  StrCpy $0 "$DESKTOP\${NOME}.lnk"
+  CreateShortcut "$0" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0
+  IfFileExists "$0" atalho_ok 0
+  StrCpy $0 "$PROFILE\Desktop\${NOME}.lnk"
+  CreateShortcut "$0" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0
+  IfFileExists "$0" atalho_ok 0
+  StrCpy $0 "$PROFILE\OneDrive\Desktop\${NOME}.lnk"
+  CreateShortcut "$0" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0
+  IfFileExists "$0" atalho_ok 0
+  StrCpy $0 "$PROFILE\OneDrive\Área de Trabalho\${NOME}.lnk"
+  CreateShortcut "$0" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0
+  IfFileExists "$0" atalho_ok 0
+  StrCpy $0 "$PROFILE\Área de Trabalho\${NOME}.lnk"
+  CreateShortcut "$0" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0
+  IfFileExists "$0" atalho_ok 0
+  DetailPrint "Não foi possível criar o atalho na área de trabalho."
+  MessageBox MB_OK|MB_ICONEXCLAMATION "Não consegui criar o atalho na área de trabalho. O programa foi instalado e está no Menu Iniciar."
+  Goto atalho_fim
+  atalho_ok:
+  DetailPrint "Atalho criado em: $0"
+  WriteRegStr HKCU "Software\VisualizadorPro" "AtalhoDesktop" "$0"
+  atalho_fim:
 SectionEnd
 
 Section "Atalho no Menu Iniciar" SecMenu
@@ -78,6 +102,9 @@ Section "Mostrar em 'Abrir com' para imagens" SecAbrirCom
 SectionEnd
 
 Section "Uninstall"
+  ReadRegStr $0 HKCU "Software\VisualizadorPro" "AtalhoDesktop"
+  StrCmp $0 "" +2 0
+  Delete "$0"
   Delete "$DESKTOP\${NOME}.lnk"
   Delete "$SMPROGRAMS\${NOME}.lnk"
   Delete "$INSTDIR\${EXE}"
