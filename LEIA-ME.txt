@@ -31,7 +31,7 @@ ALTERNATIVA SEM INSTALAR NADA: suba esta pasta para um repositório no GitHub e 
 COMANDOS
  Roda do mouse ........ próxima / anterior imagem   (Ctrl + roda = zoom)
  Duplo clique ......... tela cheia imersiva (só a imagem)
- Canto superior direito  passe o mouse: os menus voltam; saia da área: somem
+ Parte de cima ......... passe o mouse em qualquer ponto do topo: os menus voltam; saia da área: somem
  Esc / duplo clique ... sai da tela cheia
  Setas, Espaço, Backspace, Home, End ... navegar
  + / - / 0 / 1 ........ zoom mais / menos / ajustar / tamanho real

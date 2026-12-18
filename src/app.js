@@ -237,7 +237,7 @@
     document.body.classList.add("imersivo");
     await win.setFullscreen(true);
     render();
-    aviso("Duplo clique ou Esc para sair  •  mova o mouse ao canto superior direito para os menus", 3200);
+    aviso("Duplo clique ou Esc para sair  •  mova o mouse para a parte de cima para os menus", 3200);
   }
 
   async function sairImersivo() {
@@ -262,10 +262,10 @@
     else await win.unmaximize();
   }
 
-  // canto superior direito: os menus voltam
+  // parte superior (qualquer lugar): os menus voltam
   function checarCanto(e) {
     if (!imersivo) return;
-    const noCanto = e.clientY < 56 && e.clientX > window.innerWidth - 520;
+    const noCanto = e.clientY < 56; // qualquer ponto da parte superior
     const naBarra = e.clientY < 54 + 10;
     if (el.barra.classList.contains("mostrar")) {
       if (naBarra) ultimoNoCanto = performance.now();
