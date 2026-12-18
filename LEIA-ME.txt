@@ -37,4 +37,10 @@ COMANDOS
  + / - / 0 / 1 ........ zoom mais / menos / ajustar / tamanho real
  F11 .................. tela cheia      Ctrl+O abrir imagem      Ctrl+Shift+O abrir pasta
  Arrastar e soltar arquivo ou pasta na janela também abre.
- Formatos: JPG, PNG, BMP, GIF, WEBP, ICO, SVG.
+ FORMATOS ABERTOS
+ Imagens comuns ........ JPG, PNG, GIF, WEBP, BMP, ICO, SVG, AVIF
+ PDF ................... cada página vira um item (miniatura + roda do mouse para passar as páginas)
+ iPhone/Apple .......... HEIC, HEIF
+ Outros ................ TIFF, TGA, PSD (imagem final), PBM/PGM/PPM, QOI, HDR, DDS
+ Fotos RAW ............. CR2, CR3, NEF, ARW, DNG, ORF, RW2, RAF, PEF e outros (mostra a prévia JPEG
+                         que a própria câmera grava dentro do arquivo)

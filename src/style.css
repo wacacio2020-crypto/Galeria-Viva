@@ -230,3 +230,22 @@ body.imersivo #barra {
   transition: transform .22s ease;
 }
 body.imersivo #barra.mostrar { transform: translateY(0); }
+
+/* ------------------------------------------------ miniaturas de PDF/HEIC/TIFF... */
+.thumb .tag {
+  position: absolute; left: 5px; top: 5px;
+  background: linear-gradient(90deg, var(--rosa), var(--violeta));
+  color: #fff; font-size: 9.5px; font-weight: 800; letter-spacing: .4px;
+  padding: 1px 6px; border-radius: 6px;
+}
+.thumb.carregando img { opacity: 0; }
+.thumb.carregando::before {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(110deg, #141414 30%, #26263a 50%, #141414 70%);
+  background-size: 200% 100%; animation: brilho 1.2s linear infinite;
+}
+@keyframes brilho { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.thumb.erro::before {
+  content: "!"; position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: 28px; font-weight: 800; color: var(--vermelho);
+}

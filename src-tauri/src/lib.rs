@@ -1,7 +1,21 @@
+mod conversor;
+
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
-const EXTENSOES: &[&str] = &["jpg", "jpeg", "jfif", "png", "bmp", "gif", "webp", "ico", "svg"];
+/// Formatos que o próprio WebView2 abre.
+const EXT_NATIVAS: &[&str] = &[
+    "jpg", "jpeg", "jfif", "jpe", "png", "apng", "bmp", "gif", "webp", "ico", "cur", "svg", "avif",
+];
+/// Outros formatos tratados pelo programa (PDF, HEIC e os convertidos em Rust).
+const EXT_EXTRAS: &[&str] = &["pdf", "heic", "heif"];
+
+fn extensao_suportada(ext: &str) -> bool {
+    EXT_NATIVAS.contains(&ext)
+        || EXT_EXTRAS.contains(&ext)
+        || conversor::EXT_CONVERTIDAS.contains(&ext)
+        || conversor::EXT_RAW.contains(&ext)
+}
 
 #[derive(Serialize)]
 struct Listagem {
@@ -46,7 +60,7 @@ fn chave_natural(nome: &str) -> Vec<Pedaco> {
 fn eh_imagem(p: &Path) -> bool {
     p.extension()
         .and_then(|e| e.to_str())
-        .map(|e| EXTENSOES.contains(&e.to_lowercase().as_str()))
+        .map(|e| extensao_suportada(&e.to_lowercase()))
         .unwrap_or(false)
 }
 
@@ -87,6 +101,31 @@ fn caminho_inicial() -> Option<String> {
     std::env::args().nth(1)
 }
 
+/// Converte TIFF, PSD, TGA, RAW etc. para PNG (com redução opcional para miniaturas).
+#[tauri::command]
+async fn converter_imagem(caminho: String, max_lado: Option<u32>) -> Result<tauri::ipc::Response, String> {
+    let bytes = tauri::async_runtime::spawn_blocking(move || {
+        conversor::converter_para_png(&caminho, max_lado)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// Lê os bytes de um PDF ou HEIC (formatos decodificados pela interface).
+#[tauri::command]
+async fn ler_arquivo(caminho: String) -> Result<tauri::ipc::Response, String> {
+    let ext = conversor::extensao(&caminho);
+    if !EXT_EXTRAS.contains(&ext.as_str()) {
+        return Err("Tipo de arquivo não permitido".into());
+    }
+    let bytes = tauri::async_runtime::spawn_blocking(move || std::fs::read(&caminho))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 #[tauri::command]
 fn tamanho_arquivo(caminho: String) -> u64 {
     std::fs::metadata(caminho).map(|m| m.len()).unwrap_or(0)
@@ -99,7 +138,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             listar_imagens,
             caminho_inicial,
-            tamanho_arquivo
+            tamanho_arquivo,
+            converter_imagem,
+            ler_arquivo
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Visualizador Pro");

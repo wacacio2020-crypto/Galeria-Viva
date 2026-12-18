@@ -12,17 +12,48 @@
     thumbs: $("#thumbs"), info: $("#info"), zoom: $("#zoomlbl"), nome: $("#nome"),
   };
 
-  const EXTENSOES = ["jpg", "jpeg", "jfif", "png", "bmp", "gif", "webp", "ico", "svg"];
+  // ------------------------------------------------------------------- formatos
+  // Abertos direto pelo WebView2
+  const NATIVAS = ["jpg", "jpeg", "jfif", "jpe", "png", "apng", "bmp", "gif", "webp", "ico", "cur", "svg", "avif"];
+  // Convertidos para PNG pelo Rust (TIFF, TGA, PSD, RAW...)
+  const CONVERTIDAS = ["tif", "tiff", "tga", "pbm", "pgm", "ppm", "pnm", "pam", "qoi", "hdr", "dds", "psd",
+    "cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "dng", "orf", "rw2", "raf", "pef", "srw",
+    "3fr", "erf", "kdc", "mrw", "rwl", "raw"];
+  const EXTRAS = ["pdf", "heic", "heif"];
+  const TODAS = [...NATIVAS, ...CONVERTIDAS, ...EXTRAS];
 
+  const nomeDe = (p) => p.split(/[\\/]/).pop();
+  const extDe = (p) => (nomeDe(p).split(".").pop() || "").toLowerCase();
+  function tipoDe(p) {
+    const e = extDe(p);
+    if (e === "pdf") return "pdf";
+    if (e === "heic" || e === "heif") return "heic";
+    if (CONVERTIDAS.includes(e)) return "rust";
+    return "nativo";
+  }
+
+  // itens da lista: cada arquivo, e cada página de PDF
   let arquivos = [];
   let idx = -1;
   let imersivo = false;
   let estavaMaximizada = false;
   let fichaCarga = 0;
+  let geracao = 0;
   let acumulado = 0;
   let toastTimer = null;
   let ultimoNoCanto = 0;
   let timerBarra = null;
+
+  const novoItem = (caminho, pagina = null) => ({
+    caminho, tipo: tipoDe(caminho), pagina, total: null,
+    chave: pagina ? `${caminho}#${pagina}` : caminho,
+  });
+
+  function rotulo(it) {
+    let r = nomeDe(it.caminho);
+    if (it.tipo === "pdf") r += `  —  pág. ${it.pagina}${it.total ? "/" + it.total : ""}`;
+    return r;
+  }
 
   // estado do zoom/arrasto
   const v = { fit: true, s: 1, x: 0, y: 0, nw: 0, nh: 0 };
@@ -107,23 +138,122 @@
     toastTimer = setTimeout(() => el.toast.classList.remove("on"), ms);
   }
 
-  // ---------------------------------------------------------------------- imagens
-  const nomeDe = (p) => p.split(/[\\/]/).pop();
-
   function tamanhoLegivel(n) {
     if (n < 1024) return n + " B";
     if (n < 1024 * 1024) return Math.round(n / 1024) + " KB";
     return (n / 1024 / 1024).toFixed(1).replace(".", ",") + " MB";
   }
 
-  const cache = new Map();
-  function precarregar(caminho) {
-    if (cache.has(caminho)) return cache.get(caminho);
+  // ------------------------------------------------------------------ decodificadores
+  const blobDe = (canvas, tipo = "image/png", q) =>
+    new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("Falha ao gerar imagem"))), tipo, q));
+
+  const bytesPng = (buf) => new Blob([buf], { type: "image/png" });
+
+  // PDF (pdf.js)
+  if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = "vendor/pdf.worker.min.js";
+  const pdfDocs = new Map();
+  function abrirPdf(caminho) {
+    if (!pdfDocs.has(caminho)) {
+      const p = invoke("ler_arquivo", { caminho }).then((buf) =>
+        pdfjsLib.getDocument({
+          data: new Uint8Array(buf),
+          cMapUrl: "vendor/cmaps/", cMapPacked: true,
+          standardFontDataUrl: "vendor/standard_fonts/",
+        }).promise);
+      p.catch(() => pdfDocs.delete(caminho));
+      pdfDocs.set(caminho, p);
+      if (pdfDocs.size > 6) {
+        const k = pdfDocs.keys().next().value;
+        pdfDocs.get(k).then((d) => d.destroy()).catch(() => {});
+        pdfDocs.delete(k);
+      }
+    }
+    return pdfDocs.get(caminho);
+  }
+
+  async function renderizarPdf(caminho, pagina, ladoMax) {
+    const pdf = await abrirPdf(caminho);
+    const page = await pdf.getPage(pagina);
+    const v1 = page.getViewport({ scale: 1 });
+    const esc = Math.min(4, ladoMax / Math.max(v1.width, v1.height));
+    const vp = page.getViewport({ scale: esc });
+    const c = document.createElement("canvas");
+    c.width = Math.ceil(vp.width);
+    c.height = Math.ceil(vp.height);
+    await page.render({ canvasContext: c.getContext("2d"), viewport: vp, background: "#ffffff" }).promise;
+    return c;
+  }
+
+  // HEIC / HEIF (libheif em WebAssembly)
+  let libheifP = null;
+  const libheif = () => (libheifP ??= import("./vendor/libheif-esm.js").then((m) => m.default()));
+
+  async function renderizarHeic(caminho) {
+    const lib = await libheif();
+    const buf = await invoke("ler_arquivo", { caminho });
+    const imagens = new lib.HeifDecoder().decode(new Uint8Array(buf));
+    if (!imagens || !imagens.length) throw new Error("Arquivo HEIC inválido");
+    const im = imagens[0];
+    const w = im.get_width(), h = im.get_height();
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const ctx = c.getContext("2d");
+    const dados = ctx.createImageData(w, h);
+    await new Promise((res, rej) => im.display(dados, (d) => (d ? res() : rej(new Error("Falha ao decodificar HEIC")))));
+    ctx.putImageData(dados, 0, 0);
+    return c;
+  }
+
+  function reduzir(canvas, lado) {
+    const k = Math.min(1, lado / Math.max(canvas.width, canvas.height));
+    if (k >= 1) return canvas;
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(canvas.width * k));
+    c.height = Math.max(1, Math.round(canvas.height * k));
+    const ctx = c.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(canvas, 0, 0, c.width, c.height);
+    return c;
+  }
+
+  // ---------------------------------------------------------------------- imagens
+  const cache = new Map(); // chave -> Promise<HTMLImageElement>
+
+  async function criarImagem(it) {
     const im = new Image();
-    im.src = paraUrl(caminho);
-    const p = im.decode().then(() => im).catch(() => null);
-    cache.set(caminho, p);
-    if (cache.size > 8) cache.delete(cache.keys().next().value);
+    if (it.tipo === "nativo") {
+      im.src = paraUrl(it.caminho);
+    } else {
+      let blob;
+      if (it.tipo === "rust") {
+        blob = bytesPng(await invoke("converter_imagem", { caminho: it.caminho, maxLado: null }));
+      } else if (it.tipo === "pdf") {
+        blob = await blobDe(await renderizarPdf(it.caminho, it.pagina, 3200));
+      } else {
+        blob = await blobDe(await renderizarHeic(it.caminho));
+      }
+      im.src = URL.createObjectURL(blob);
+      im._blob = true;
+    }
+    try { await im.decode(); } catch (e) { if (im._blob) URL.revokeObjectURL(im.src); throw new Error("Não foi possível abrir este arquivo"); }
+    return im;
+  }
+
+  function obterImagem(it) {
+    if (cache.has(it.chave)) {
+      const p = cache.get(it.chave);
+      cache.delete(it.chave); cache.set(it.chave, p); // mais recente
+      return p;
+    }
+    const p = criarImagem(it);
+    cache.set(it.chave, p);
+    p.catch(() => cache.delete(it.chave));
+    while (cache.size > 8) {
+      const k = cache.keys().next().value;
+      cache.get(k).then((im) => { if (im._blob) URL.revokeObjectURL(im.src); }).catch(() => {});
+      cache.delete(k);
+    }
     return p;
   }
 
@@ -131,25 +261,22 @@
     const n = arquivos.length;
     if (!n) return;
     idx = ((i % n) + n) % n;
-    const caminho = arquivos[idx];
+    const it = arquivos[idx];
     const ficha = ++fichaCarga;
 
-    document.querySelectorAll(".thumb.sel").forEach((t) => t.classList.remove("sel"));
-    const t = el.thumbs.children[idx];
-    if (t) {
-      t.classList.add("sel");
-      t.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
-    }
-    el.info.textContent = `${idx + 1} de ${n}   •   ${nomeDe(caminho)}   •   carregando…`;
+    marcarMiniatura();
+    el.info.textContent = `${idx + 1} de ${n}   •   ${rotulo(it)}   •   carregando…`;
 
-    const im = await precarregar(caminho);
-    if (ficha !== fichaCarga) return;
-    if (!im) {
-      cache.delete(caminho);
-      aviso("Não foi possível abrir esta imagem", 2400);
-      el.info.textContent = `${idx + 1} de ${n}   •   ${nomeDe(caminho)}   •   erro ao abrir`;
+    let im;
+    try {
+      im = await obterImagem(it);
+    } catch (e) {
+      if (ficha !== fichaCarga) return;
+      aviso("Não foi possível abrir este arquivo", 2600);
+      el.info.textContent = `${idx + 1} de ${n}   •   ${rotulo(it)}   •   erro ao abrir`;
       return;
     }
+    if (ficha !== fichaCarga) return;
 
     el.img.src = im.src;
     v.nw = im.naturalWidth || 1;
@@ -161,42 +288,161 @@
     el.img.classList.add("entra");
     render();
 
-    const nome = nomeDe(caminho);
-    el.nome.textContent = nome;
-    document.title = nome + " — Visualizador Pro";
-    invoke("tamanho_arquivo", { caminho }).then((b) => {
+    const r = rotulo(it);
+    el.nome.textContent = r;
+    document.title = nomeDe(it.caminho) + " — Visualizador Pro";
+    invoke("tamanho_arquivo", { caminho: it.caminho }).then((b) => {
       if (ficha === fichaCarga) {
-        el.info.textContent = `${idx + 1} de ${n}   •   ${nome}   •   ${v.nw} × ${v.nh} px   •   ${tamanhoLegivel(b)}`;
+        const dim = it.tipo === "pdf" ? "PDF" : `${v.nw} × ${v.nh} px`;
+        el.info.textContent = `${idx + 1} de ${arquivos.length}   •   ${r}   •   ${dim}   •   ${tamanhoLegivel(b)}`;
       }
     });
-    if (imersivo) aviso(`${nome}   •   ${idx + 1} / ${n}`, 1800);
+    if (imersivo) aviso(`${r}   •   ${idx + 1} / ${arquivos.length}`, 1800);
 
-    precarregar(arquivos[(idx + 1) % n]);
-    precarregar(arquivos[(idx - 1 + n) % n]);
+    // pré-carrega os vizinhos (menos HEIC, que decodifica na thread principal)
+    for (const d of [1, -1]) {
+      const viz = arquivos[(idx + d + arquivos.length) % arquivos.length];
+      if (viz && viz.tipo !== "heic") obterImagem(viz).catch(() => {});
+    }
   }
 
   const passar = (d) => arquivos.length && mostrar(idx + d);
 
-  function montarMiniaturas() {
-    el.thumbs.textContent = "";
-    const frag = document.createDocumentFragment();
-    arquivos.forEach((caminho, i) => {
-      const d = document.createElement("div");
-      d.className = "thumb";
-      d.title = nomeDe(caminho);
-      const im = document.createElement("img");
+  // ------------------------------------------------------------------ miniaturas
+  const urlsMiniaturas = [];
+  const fila = [];
+  let ativos = 0;
+
+  const observador = new IntersectionObserver((entradas) => {
+    for (const e of entradas) {
+      if (!e.isIntersecting) continue;
+      observador.unobserve(e.target);
+      fila.push(e.target);
+    }
+    processarFila();
+  }, { root: el.thumbs, rootMargin: "0px 500px" });
+
+  async function gerarMiniatura(it) {
+    let blob;
+    if (it.tipo === "rust") {
+      blob = bytesPng(await invoke("converter_imagem", { caminho: it.caminho, maxLado: 360 }));
+    } else if (it.tipo === "pdf") {
+      blob = await blobDe(await renderizarPdf(it.caminho, it.pagina, 360), "image/jpeg", 0.85);
+    } else {
+      blob = await blobDe(reduzir(await renderizarHeic(it.caminho), 360), "image/jpeg", 0.85);
+    }
+    const url = URL.createObjectURL(blob);
+    urlsMiniaturas.push(url);
+    return url;
+  }
+
+  function processarFila() {
+    while (ativos < 3 && fila.length) {
+      const d = fila.shift();
+      if (!d.isConnected) continue;
+      ativos++;
+      gerarMiniatura(d._item)
+        .then((url) => { d._img.src = url; d.classList.remove("carregando"); })
+        .catch(() => { d.classList.remove("carregando"); d.classList.add("erro"); })
+        .finally(() => { ativos--; processarFila(); });
+    }
+  }
+
+  function textoEtiqueta(it) {
+    if (it.tipo === "nativo") return "";
+    if (it.tipo === "pdf") return "PDF";
+    if (it.tipo === "heic") return "HEIC";
+    return extDe(it.caminho).toUpperCase();
+  }
+
+  function criarMiniatura(it) {
+    const d = document.createElement("div");
+    d.className = "thumb";
+    d.title = rotulo(it);
+    d._item = it;
+    const im = document.createElement("img");
+    im.decoding = "async";
+    im.draggable = false;
+    d._img = im;
+    if (it.tipo === "nativo") {
       im.loading = "lazy";
-      im.decoding = "async";
-      im.draggable = false;
-      im.src = paraUrl(caminho);
-      const num = document.createElement("span");
-      num.className = "num";
-      num.textContent = i + 1;
-      d.append(im, num);
-      d.addEventListener("click", () => mostrar(i));
-      frag.appendChild(d);
-    });
+      im.src = paraUrl(it.caminho);
+    } else {
+      d.classList.add("carregando");
+      observador.observe(d);
+    }
+    d.append(im);
+    const et = textoEtiqueta(it);
+    if (et) {
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.textContent = it.tipo === "pdf" && it.pagina > 1 ? `PDF · ${it.pagina}` : et;
+      d.append(tag);
+    }
+    const num = document.createElement("span");
+    num.className = "num";
+    d.append(num);
+    d.addEventListener("click", () => mostrar(arquivos.indexOf(it)));
+    return d;
+  }
+
+  function numerar() {
+    [...el.thumbs.children].forEach((d, i) => { d.querySelector(".num").textContent = i + 1; });
+  }
+
+  function marcarMiniatura() {
+    el.thumbs.querySelectorAll(".thumb.sel").forEach((t) => t.classList.remove("sel"));
+    const t = el.thumbs.children[idx];
+    if (t) {
+      t.classList.add("sel");
+      t.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+    }
+  }
+
+  function montarMiniaturas() {
+    observador.disconnect();
+    fila.length = 0;
+    el.thumbs.textContent = "";
+    urlsMiniaturas.splice(0).forEach((u) => URL.revokeObjectURL(u));
+    const frag = document.createDocumentFragment();
+    arquivos.forEach((it) => frag.appendChild(criarMiniatura(it)));
     el.thumbs.appendChild(frag);
+    numerar();
+  }
+
+  // PDFs: cada página vira um item da lista
+  async function expandirPdfs(minhaGeracao) {
+    const pdfs = arquivos.filter((it) => it.tipo === "pdf" && it.pagina === 1);
+    let proximo = 0;
+    const trabalhador = async () => {
+      while (proximo < pdfs.length) {
+        const primeiro = pdfs[proximo++];
+        try {
+          const doc = await abrirPdf(primeiro.caminho);
+          if (minhaGeracao !== geracao) return;
+          const total = doc.numPages;
+          primeiro.total = total;
+          const pos = arquivos.indexOf(primeiro);
+          if (pos < 0) continue;
+          const atual = arquivos[idx];
+          const novos = [];
+          for (let p = 2; p <= total; p++) { const it = novoItem(primeiro.caminho, p); it.total = total; novos.push(it); }
+          arquivos.splice(pos + 1, 0, ...novos);
+          const ref = el.thumbs.children[pos];
+          const frag = document.createDocumentFragment();
+          novos.forEach((it) => frag.appendChild(criarMiniatura(it)));
+          if (ref) ref.after(frag); else el.thumbs.appendChild(frag);
+          if (ref) ref.title = rotulo(primeiro);
+          idx = arquivos.indexOf(atual);
+          numerar();
+          if (arquivos[idx] === primeiro) {
+            el.info.textContent = el.info.textContent.replace(/pág\. 1(?!\d)/, `pág. 1/${total}`);
+          }
+          el.viewer.classList.toggle("setas", arquivos.length > 1 && !podeArrastar());
+        } catch (e) { /* PDF protegido ou inválido: fica só a primeira página com erro */ }
+      }
+    };
+    await Promise.all([trabalhador(), trabalhador()]);
   }
 
   async function abrirCaminho(caminho) {
@@ -206,11 +452,14 @@
         aviso("Nenhuma imagem encontrada nessa pasta", 2400);
         return;
       }
-      arquivos = r.arquivos;
+      const minhaGeracao = ++geracao;
+      arquivos = r.arquivos.map((p) => novoItem(p, extDe(p) === "pdf" ? 1 : null));
+      cache.forEach((p) => p.then((im) => { if (im._blob) URL.revokeObjectURL(im.src); }).catch(() => {}));
       cache.clear();
       montarMiniaturas();
       el.viewer.classList.add("tem-imagem");
       await mostrar(r.indice);
+      expandirPdfs(minhaGeracao);
     } catch (e) {
       aviso(String(e), 2600);
     }
@@ -219,7 +468,10 @@
   async function abrirArquivo() {
     const sel = await T.dialog.open({
       multiple: false,
-      filters: [{ name: "Imagens", extensions: EXTENSOES }],
+      filters: [
+        { name: "Imagens e PDF", extensions: TODAS },
+        { name: "Todos os arquivos", extensions: ["*"] },
+      ],
     });
     if (sel) abrirCaminho(sel);
   }
@@ -265,7 +517,7 @@
   // parte superior (qualquer lugar): os menus voltam
   function checarCanto(e) {
     if (!imersivo) return;
-    const noCanto = e.clientY < 56; // qualquer ponto da parte superior
+    const noCanto = e.clientY < 56;
     const naBarra = e.clientY < 54 + 10;
     if (el.barra.classList.contains("mostrar")) {
       if (naBarra) ultimoNoCanto = performance.now();
