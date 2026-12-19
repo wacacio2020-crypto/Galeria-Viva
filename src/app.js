@@ -9,8 +9,18 @@
 
   const el = {
     barra: $("#barra"), viewer: $("#viewer"), img: $("#img"), toast: $("#toast"),
-    thumbs: $("#thumbs"), info: $("#info"), zoom: $("#zoomlbl"), nome: $("#nome"),
+    thumbs: $("#thumbs"), zoom: $("#zoomlbl"), nome: $("#nome"), posicao: $("#posicao"),
+    chip: $("#chip-nome"), slider: $("#z-slider"),
+    iPos: $("#i-pos"), iNome: $("#i-nome"), iDim: $("#i-dim"), iTam: $("#i-tam"),
   };
+
+  // barra de informações (esquerda do rodapé)
+  function definirInfo({ pos = "", nome = "", dim = "", tam = "" } = {}) {
+    el.iPos.textContent = pos;
+    el.iNome.textContent = nome;
+    el.iDim.textContent = dim;
+    el.iTam.textContent = tam;
+  }
 
   // ------------------------------------------------------------------- formatos
   // Abertos direto pelo WebView2
@@ -57,6 +67,7 @@
 
   // estado do zoom/arrasto
   const v = { fit: true, s: 1, x: 0, y: 0, nw: 0, nh: 0 };
+  const ZMIN = 0.02, ZMAX = 32;
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 
   // ------------------------------------------------------------------ zoom / render
@@ -98,19 +109,20 @@
     el.img.style.height = v.nh * s + "px";
     el.img.style.transform = `translate(-50%, -50%) translate(${v.x}px, ${v.y}px)`;
     el.img.style.imageRendering = s >= 4 ? "pixelated" : "auto";
-    el.zoom.textContent = Math.round(s * 100) + " %";
+    el.zoom.textContent = Math.round(s * 100) + "%";
+    el.slider.value = Math.round((Math.log(s / ZMIN) / Math.log(ZMAX / ZMIN)) * 1000);
     const arrasta = podeArrastar();
     el.viewer.classList.toggle("arrastavel", arrasta);
     el.viewer.classList.toggle("setas", !arrasta && arquivos.length > 1);
   }
 
-  function zoomPor(fator, cx, cy) {
+  function zoomPor(fator, cx, cy, silencioso = false) {
     if (!v.nw) return;
     const { w, h, r } = tamViewer();
     const ax = (cx ?? r.left + w / 2) - (r.left + w / 2);
     const ay = (cy ?? r.top + h / 2) - (r.top + h / 2);
     const s0 = escala();
-    const s1 = clamp(s0 * fator, 0.02, 32);
+    const s1 = clamp(s0 * fator, ZMIN, ZMAX);
     const vx = (ax - v.x) / s0;
     const vy = (ay - v.y) / s0;
     v.fit = false;
@@ -118,7 +130,7 @@
     v.x = ax - vx * s1;
     v.y = ay - vy * s1;
     render();
-    aviso(Math.round(s1 * 100) + " %", 1100);
+    if (!silencioso) aviso(Math.round(s1 * 100) + "%", 1100);
   }
 
   function ajustar() {
@@ -265,7 +277,7 @@
     const ficha = ++fichaCarga;
 
     marcarMiniatura();
-    el.info.textContent = `${idx + 1} de ${n}   •   ${rotulo(it)}   •   carregando…`;
+    definirInfo({ pos: `${idx + 1} / ${n}`, nome: rotulo(it), dim: "carregando…" });
 
     let im;
     try {
@@ -273,7 +285,7 @@
     } catch (e) {
       if (ficha !== fichaCarga) return;
       aviso("Não foi possível abrir este arquivo", 2600);
-      el.info.textContent = `${idx + 1} de ${n}   •   ${rotulo(it)}   •   erro ao abrir`;
+      definirInfo({ pos: `${idx + 1} / ${n}`, nome: rotulo(it), dim: "erro ao abrir" });
       return;
     }
     if (ficha !== fichaCarga) return;
@@ -289,12 +301,14 @@
     render();
 
     const r = rotulo(it);
-    el.nome.textContent = r;
+    el.nome.textContent = nomeDe(it.caminho);
+    el.posicao.textContent = it.tipo === "pdf" ? `pág. ${it.pagina}${it.total ? "/" + it.total : ""}` : `${idx + 1}/${n}`;
+    el.chip.classList.remove("vazio");
     document.title = nomeDe(it.caminho) + " — Visualizador Pro";
     invoke("tamanho_arquivo", { caminho: it.caminho }).then((b) => {
       if (ficha === fichaCarga) {
         const dim = it.tipo === "pdf" ? "PDF" : `${v.nw} × ${v.nh} px`;
-        el.info.textContent = `${idx + 1} de ${arquivos.length}   •   ${r}   •   ${dim}   •   ${tamanhoLegivel(b)}`;
+        definirInfo({ pos: `${idx + 1} / ${arquivos.length}`, nome: r, dim, tam: tamanhoLegivel(b) });
       }
     });
     if (imersivo) aviso(`${r}   •   ${idx + 1} / ${arquivos.length}`, 1800);
@@ -364,6 +378,8 @@
     im.decoding = "async";
     im.draggable = false;
     d._img = im;
+    const cartao = document.createElement("div");
+    cartao.className = "cartao";
     if (it.tipo === "nativo") {
       im.loading = "lazy";
       im.src = paraUrl(it.caminho);
@@ -371,17 +387,22 @@
       d.classList.add("carregando");
       observador.observe(d);
     }
-    d.append(im);
+    cartao.append(im);
+    d.append(cartao);
     const et = textoEtiqueta(it);
     if (et) {
       const tag = document.createElement("span");
       tag.className = "tag";
       tag.textContent = it.tipo === "pdf" && it.pagina > 1 ? `PDF · ${it.pagina}` : et;
-      d.append(tag);
+      cartao.append(tag);
     }
     const num = document.createElement("span");
     num.className = "num";
-    d.append(num);
+    cartao.append(num);
+    const rot = document.createElement("div");
+    rot.className = "rot";
+    rot.textContent = it.tipo === "pdf" && it.pagina > 1 ? `${nomeDe(it.caminho)} · p.${it.pagina}` : nomeDe(it.caminho);
+    d.append(rot);
     d.addEventListener("click", () => mostrar(arquivos.indexOf(it)));
     return d;
   }
@@ -436,8 +457,10 @@
           idx = arquivos.indexOf(atual);
           numerar();
           if (arquivos[idx] === primeiro) {
-            el.info.textContent = el.info.textContent.replace(/pág\. 1(?!\d)/, `pág. 1/${total}`);
+            el.posicao.textContent = `pág. 1/${total}`;
+            el.iNome.textContent = rotulo(primeiro);
           }
+          if (arquivos[idx]) el.iPos.textContent = `${idx + 1} / ${arquivos.length}`;
           el.viewer.classList.toggle("setas", arquivos.length > 1 && !podeArrastar());
         } catch (e) { /* PDF protegido ou inválido: fica só a primeira página com erro */ }
       }
@@ -548,7 +571,17 @@
   $("#seta-ant").onclick = (e) => { e.stopPropagation(); passar(-1); };
   $("#seta-prox").onclick = (e) => { e.stopPropagation(); passar(1); };
   $("#seta-ant").ondblclick = $("#seta-prox").ondblclick = (e) => e.stopPropagation();
-  $("#vazio").onclick = abrirArquivo;
+  $("#v-abrir").onclick = abrirArquivo;
+  $("#v-pasta").onclick = abrirPasta;
+  $("#z-ajustar").onclick = ajustar;
+  $("#z-menos").onclick = () => zoomPor(1 / 1.25, undefined, undefined, true);
+  $("#z-mais").onclick = () => zoomPor(1.25, undefined, undefined, true);
+  el.zoom.onclick = tamanhoReal;
+  el.slider.addEventListener("input", () => {
+    if (!v.nw) return;
+    const alvo = ZMIN * Math.pow(ZMAX / ZMIN, el.slider.value / 1000);
+    zoomPor(alvo / escala(), undefined, undefined, true);
+  });
 
   el.viewer.addEventListener("dblclick", (e) => {
     if (!v.nw || e.target.closest(".seta")) return;

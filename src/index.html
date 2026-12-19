@@ -8,68 +8,116 @@
 </head>
 <body>
 
-<svg width="0" height="0" style="position:absolute">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <linearGradient id="gLogo" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#8b5cf6"/><stop offset=".55" stop-color="#ec4899"/><stop offset="1" stop-color="#fbbf24"/>
+      <stop offset="0" stop-color="#7c6cff"/><stop offset=".6" stop-color="#e056c1"/><stop offset="1" stop-color="#ffb86b"/>
     </linearGradient>
   </defs>
   <symbol id="logo" viewBox="0 0 100 100">
     <rect width="100" height="100" rx="24" fill="url(#gLogo)"/>
     <circle cx="70" cy="30" r="8.5" fill="#fff" fill-opacity=".92"/>
-    <polygon points="14,80 42,40 64,80" fill="#fff" fill-opacity=".85"/>
+    <polygon points="14,80 42,40 64,80" fill="#fff" fill-opacity=".88"/>
     <polygon points="46,80 68,52 88,80" fill="#fff" fill-opacity=".58"/>
   </symbol>
 </svg>
 
-<header id="barra">
+<header id="barra" data-tauri-drag-region>
   <div class="esq" data-tauri-drag-region>
-    <svg class="logo" data-tauri-drag-region><use href="#logo"/></svg>
-    <span class="titulo" data-tauri-drag-region>Visualizador Pro</span>
-    <nav class="menus">
-      <button id="b-abrir"   class="menu rosa">Abrir imagem</button>
-      <button id="b-pasta"   class="menu ambar">Abrir pasta</button>
-      <button id="b-ajustar" class="menu ciano">Ajustar à janela</button>
-      <button id="b-real"    class="menu verde">Tamanho real</button>
+    <div class="marca" data-tauri-drag-region>
+      <svg class="logo" data-tauri-drag-region><use href="#logo"/></svg>
+      <span class="titulo" data-tauri-drag-region>Visualizador Pro</span>
+    </div>
+    <i class="sep" data-tauri-drag-region></i>
+    <nav class="ferramentas">
+      <button id="b-abrir" class="ferr" title="Abrir imagem ou PDF (Ctrl+O)">
+        <svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-5 4 4 3-3 4.5 4.5"/></svg>
+        <span>Abrir</span>
+      </button>
+      <button id="b-pasta" class="ferr" title="Abrir pasta (Ctrl+Shift+O)">
+        <svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.8l2 2.2h7.2a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z"/></svg>
+        <span>Pasta</span>
+      </button>
+      <i class="sep" data-tauri-drag-region></i>
+      <button id="b-ajustar" class="ferr so-icone" title="Ajustar à janela (0)">
+        <svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><rect x="8.5" y="9" width="7" height="6" rx="1.2"/></svg>
+      </button>
+      <button id="b-real" class="ferr so-icone texto" title="Tamanho real, 100% (1)">1:1</button>
     </nav>
   </div>
-  <div class="centro" data-tauri-drag-region><span id="nome" data-tauri-drag-region></span></div>
+
+  <div class="centro" data-tauri-drag-region>
+    <div id="chip-nome" class="chip-nome vazio" data-tauri-drag-region>
+      <span id="nome" data-tauri-drag-region></span>
+      <em id="posicao" data-tauri-drag-region></em>
+    </div>
+  </div>
+
   <div class="dir">
-    <button id="w-min" class="jan ambar" title="Minimizar">
-      <svg viewBox="0 0 24 24"><path d="M6 15h12"/></svg>
+    <button id="w-min" class="jan" title="Minimizar">
+      <svg viewBox="0 0 24 24"><path d="M6.5 12h11"/></svg>
     </button>
-    <button id="w-rest" class="jan ciano" title="Restaurar (tamanho normal)">
-      <svg viewBox="0 0 24 24"><rect x="5" y="9" width="10" height="10" rx="2"/><path d="M9 9V6.5A1.5 1.5 0 0 1 10.5 5H17.5A1.5 1.5 0 0 1 19 6.5V13.5A1.5 1.5 0 0 1 17.5 15H15"/></svg>
+    <button id="w-rest" class="jan" title="Restaurar (tamanho normal)">
+      <svg viewBox="0 0 24 24"><rect x="5.5" y="9" width="9.5" height="9.5" rx="2"/><path d="M9 9V7.5A2 2 0 0 1 11 5.5h5.5a2 2 0 0 1 2 2V13a2 2 0 0 1-2 2H15"/></svg>
     </button>
-    <button id="w-full" class="jan rosa" title="Tela cheia (F11)">
-      <svg viewBox="0 0 24 24"><path d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4"/></svg>
+    <button id="w-full" class="jan" title="Tela cheia (F11)">
+      <svg viewBox="0 0 24 24"><path d="M5.5 9.5v-4h4M14.5 5.5h4v4M18.5 14.5v4h-4M9.5 18.5h-4v-4"/></svg>
     </button>
-    <button id="w-max" class="jan verde" title="Maximizar">
-      <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>
+    <button id="w-max" class="jan" title="Maximizar">
+      <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.4"/></svg>
     </button>
-    <button id="w-fechar" class="jan vermelho" title="Fechar">
-      <svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+    <button id="w-fechar" class="jan fechar" title="Fechar">
+      <svg viewBox="0 0 24 24"><path d="M6.8 6.8l10.4 10.4M17.2 6.8L6.8 17.2"/></svg>
     </button>
   </div>
 </header>
 
 <main id="viewer">
   <img id="img" alt="" draggable="false">
+
   <div id="vazio">
-    <svg class="logo-grande"><use href="#logo"/></svg>
-    <h1>Nenhuma imagem aberta</h1>
-    <p>Arraste uma imagem ou pasta para cá, ou clique para abrir</p>
-    <small>Ctrl + O</small>
+    <div class="vazio-card">
+      <svg class="logo-grande"><use href="#logo"/></svg>
+      <h1>Nenhuma imagem aberta</h1>
+      <p>Abra uma foto, um PDF ou uma pasta inteira para começar.</p>
+      <div class="vazio-botoes">
+        <button id="v-abrir" class="primario">
+          <svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-5 4 4 3-3 4.5 4.5"/></svg>
+          Abrir imagem
+        </button>
+        <button id="v-pasta" class="secundario">
+          <svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.8l2 2.2h7.2a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z"/></svg>
+          Abrir pasta
+        </button>
+      </div>
+      <div class="formatos">
+        <span>JPG</span><span>PNG</span><span>GIF</span><span>WEBP</span><span>PDF</span><span>HEIC</span><span>TIFF</span><span>PSD</span><span>RAW</span><span>SVG</span><span>e mais</span>
+      </div>
+      <small>Ou arraste um arquivo para cá &nbsp;•&nbsp; <kbd>Ctrl</kbd> + <kbd>O</kbd></small>
+    </div>
   </div>
-  <button id="seta-ant" class="seta esquerda" title="Anterior"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></button>
-  <button id="seta-prox" class="seta direita" title="Próxima"><svg viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></svg></button>
+
+  <button id="seta-ant" class="seta esquerda" title="Anterior"><svg viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></svg></button>
+  <button id="seta-prox" class="seta direita" title="Próxima"><svg viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></svg></button>
+
   <div id="toast"></div>
-  <div id="soltar">Solte para abrir</div>
+  <div id="soltar"><div>Solte para abrir</div></div>
 </main>
 
 <footer id="status">
-  <span id="info">Pronto</span>
-  <span id="zoomlbl"></span>
+  <div class="info">
+    <span id="i-pos" class="pill"></span>
+    <span id="i-nome" class="nome"></span>
+    <span id="i-dim"></span>
+    <span id="i-tam"></span>
+  </div>
+  <div class="zoom">
+    <button id="z-ajustar" class="mini texto" title="Ajustar à janela (0)">Ajustar</button>
+    <button id="z-menos" class="mini" title="Diminuir (-)"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+    <input id="z-slider" type="range" min="0" max="1000" value="400" aria-label="Zoom">
+    <button id="z-mais" class="mini" title="Aumentar (+)"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg></button>
+    <button id="zoomlbl" class="mini texto pct" title="Tamanho real (1)"></button>
+  </div>
 </footer>
 
 <section id="painel">
